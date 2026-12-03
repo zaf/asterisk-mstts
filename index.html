@@ -1,179 +1,162 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-    "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-
-<html xmlns="https://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta name="generator" content="HTML Tidy for Linux/x86 (vers 25 March 2009), see www.w3.org" />
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-
-  <title>Speech synthesis using MS Translator for Asterisk PBX</title>
-  <meta name="description" content=
-  "Asterisk AGI script for voice recognition using Google Speech API." />
-  <style type="text/css">
-/*<![CDATA[*/
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Azure Speech synthesis for Asterisk</title>
+  <meta name="description" content="Asterisk AGI scripts and a command-line utility for speech synthesis with Azure Speech neural voices.">
+  <style>
     body {
       margin-top: 1.0em;
       background-color: #f6772f;
-      font-family: Helvetica, Arial, FreeSans, san-serif;
+      font-family: Helvetica, Arial, FreeSans, sans-serif;
       color: #000000;
     }
     #container {
       margin: 0 auto;
-      width: 750px;
+      width: 90%;
+      max-width: 750px;
     }
     h1 { font-size: 3.5em; color: #ffffff; margin-bottom: 3px; }
-    h1 .small { font-size: 0.4em; }
-    h1 a { text-decoration: none }
+    h1 a { text-decoration: none; }
     h2 { font-size: 1.5em; color: #ffffff; }
-    h3 { text-align: center; color: #ffffff; }
     a { color: #ffffff; }
-    .description { font-size: 1.2em; margin-bottom: 30px; margin-top: 30px; font-style: italic;}
+    .description { font-size: 1.2em; margin-bottom: 30px; margin-top: 30px; font-style: italic; }
     .download { float: right; }
-    pre { background: #000; color: #fff; padding: 15px;}
-    hr { border: 0; width: 80%; border-bottom: 1px solid #aaa}
-    .footer { text-align:center; padding-top:30px; font-style: italic; }
-  /*]]>*/
-  </style>
-  <style type="text/css">
-/*<![CDATA[*/
-  img.c1 {position: absolute; top: 0; right: 0; border: 0;}
-  /*]]>*/
+    pre { background: #000000; color: #ffffff; padding: 15px; overflow-x: auto; }
+    .footer { text-align: center; padding-top: 30px; font-style: italic; }
   </style>
 </head>
-
 <body>
-  <a href="https://github.com/zaf/asterisk-mstts"><img class="c1" src=
-  "https://s3.amazonaws.com/github/ribbons/forkme_right_darkblue_121621.png" alt=
-  "Fork me on GitHub" /></a>
-
   <div id="container">
     <div class="download">
-      <a href="https://github.com/zaf/asterisk-mstts/zipball/master"><img border="0" width="90"
-      src="https://github.com/images/modules/download/zip.png" /></a> <a href=
-      "https://github.com/zaf/asterisk-mstts/tarball/master"><img border="0" width="90" src=
-      "https://github.com/images/modules/download/tar.png" /></a>
+      <a href="https://github.com/zaf/asterisk-mstts/archive/refs/heads/master.zip">ZIP</a> |
+      <a href="https://github.com/zaf/asterisk-mstts/archive/refs/heads/master.tar.gz">tar.gz</a>
     </div>
 
-    <h1><a href="https://github.com/zaf/asterisk-mstts">Speech synthesis for Asterisk using
-	Microsoft Translator</a></h1>
+    <h1><a href="https://github.com/zaf/asterisk-mstts">Speech synthesis for Asterisk using Azure Speech</a></h1>
 
-    <div class="description">
-      AGI script for the Asterisk open source PBX which allows you to use Microsoft's Translator
-	  voice synthesis engine to render text to speech.
-    </div>
+    <p class="description">
+      AGI scripts for the Asterisk open-source PBX and a command-line utility that use
+      Azure Speech neural voices to synthesize speech.
+    </p>
 
-    <p>This script makes use of MS Translator text to speech service in order to render text
-    to speech and play it back to the user. It supports a variety of different languages (See
-    <a href="https://raw.github.com/zaf/asterisk-mstts/master/README">README</a> for a complete
-    list), local caching of the voice data and also supports 8kHz or 16kHz sample rates to provide
-    the best possible sound quality along with the use of wideband codecs.</p>
+    <p>The tools use the Azure Speech text to speech REST API to render text as speech.
+    They support a variety of languages and voices (see the
+    <a href="https://github.com/zaf/asterisk-mstts/blob/master/README">README</a> for the
+    language/gender pairs). The AGI scripts cache synthesized audio locally and support
+    8 kHz and 16 kHz output to match narrowband and wideband channel formats.</p>
 
     <h2>Dependencies</h2>
 
-    <p>perl : The Perl Programming Language<br />
-    perl-libwww : The World-Wide Web library for Perl<br />
-    sox : Sound eXchange, sound processing program<br />
-    Internet access in order to contact MS and get the voice data.<br /><br />
-	In order to use this script you have to subscribe to the Microsoft
-	Translator API on <a href="https://datamarket.azure.com/developer/applications/">Azure Marketplace</a>
-	and register your application with <a href="https://datamarket.azure.com/developer/applications/">Azure DataMarket</a>.
-	Existing <a href=https://www.bing.com/developers/appids.aspx>Bing API Keys </a>
-	still work but they are considered deprecated By Microsoft.</p>
+    <ul>
+      <li>Perl</li>
+      <li>perl-libwww for the full AGI script and CLI utility</li>
+      <li>HTTP::Tiny for mstts-tiny.agi</li>
+      <li>IO::Socket::SSL for TLS certificate and hostname verification</li>
+      <li>SoX for audio processing and playback by the CLI utility</li>
+      <li>Internet access to contact Azure</li>
+      <li>An Azure Speech resource key and a resource in a supported Azure region</li>
+    </ul>
 
     <h2>Install</h2>
 
-    <p>To install copy mstts.agi to your agi-bin directory.<br />
-    Usually this is /var/lib/asterisk/agi-bin/<br />
-    To make sure check your /etc/asterisk/asterisk.conf file.</p>
+    <p>To install, copy <code>mstts.agi</code> to your Asterisk <code>agi-bin</code>
+    directory, usually <code>/var/lib/asterisk/agi-bin/</code>. Check
+    <code>/etc/asterisk/asterisk.conf</code> to confirm the location.</p>
+
+    <p>Set <code>$key</code> in the script to your Speech resource key and
+    <code>$region</code> to the resource's Azure region. The region must match the
+    Speech resource. The CLI utility also accepts the key with its <code>-k</code> option.</p>
 
     <h2>Usage</h2>
 
-    <p><b>agi(mstts.agi,text,[language],[intkey])</b>: This will invoke the MS Translator TTS engine,
-    render the text string to speech and play it back to the user. If 'intkey' is set the script
-    will wait for user input. Any given interrupt keys will cause the playback to immediately
-    terminate and the dialplan to proceed to the matching extension (for use in IVR). The script
-    contacts microsoft's TTS service in order to get the voice data which then stores in a local cache
-    (by default /tmp/) for future use. Parameters like default language, use of cache and cache dir
-    can be set up by the user.</p>
+    <p><code>agi(mstts.agi,"text",[language],[intkey],[gender])</code> invokes the
+    Azure Speech service to synthesize text and play it back to the user. The language
+    is a locale such as <code>en-US</code>, and gender can be <code>m</code> or
+    <code>f</code>. If <code>intkey</code> is set, the specified keys can interrupt
+    playback. Use <code>any</code> to allow all supported interrupt keys.</p>
 
-    <p>Asterisk dialplan example:<br /></p>
-    <pre>
-;MsTTS Demo
+    <p>An interrupt key immediately terminates playback and causes the dialplan to
+    proceed to the matching extension, which is useful for IVR menus. By default,
+    synthesized responses are cached in <code>/tmp/</code>. The default language,
+    cache settings, region, and resource key can be changed in the script.</p>
+
+    <p>Asterisk dialplan examples:</p>
+    <pre>; MSTTS demo
+; Play messages to the user
 
 exten =&gt; 1234,1,Answer()
-  ;;Play mesage in English:
-exten =&gt; 1234,n,agi(mstts.agi,"This is a simple text to speech synthesis test in english.",en)
-  ;;Play message in Spanish:
-exten =&gt; 1234,n,agi(mstts.agi,"Esta es una simple prueba en español.",es)
-  ;;Play message in Japanese:
-exten =&gt; 1234,n,agi(mstts.agi,"これは、日本の簡単なテストです。良い一日を。",ja)
-  ;;Play message in simplified Chinese:
-exten =&gt; 1234,n,agi(mstts.agi,"这是一个简单的测试，在中国。有一个愉快的一天。",zh-cn)
-</pre>
-    <pre>
-;A simple dynamic IVR using MsTTS
+    ;; Play a message in English:
+exten =&gt; 1234,n,agi(mstts.agi,"This is a simple Azure Speech text to speech test in English.",en-US)
+    ;; Play a message in Spanish with a female voice:
+exten =&gt; 1234,n,agi(mstts.agi,"Esta es una simple prueba en español.",es-ES,,f)
+    ;; Play a message in Japanese with a male voice:
+exten =&gt; 1234,n,agi(mstts.agi,"これは、日本の簡単なテストです。良い一日を。",ja-JP,,m)</pre>
+
+    <pre>; A simple dynamic IVR using MSTTS
 
 [my_ivr]
 exten =&gt; s,1,Answer()
 exten =&gt; s,n,Set(TIMEOUT(digit)=5)
-exten =&gt; s,n,agi(mstts.agi,"Welcome to my small interactive voice response menu.",en)
-        ;;Wait for digit:
-exten =&gt; s,n(start),agi(mstts.agi,"Please dial a digit.",en,any)
+exten =&gt; s,n,agi(mstts.agi,"Welcome to my small interactive voice response menu.",en-US)
+    ;; Wait for a digit:
+exten =&gt; s,n(start),agi(mstts.agi,"Please dial a digit.",en-US,any)
 exten =&gt; s,n,WaitExten()
 
-        ;;PLayback the name of the digit and wait for another one:
-exten =&gt; _X,1,agi(mstts.agi,"You just pressed ${EXTEN}. Try another one please.",en,any)
+    ;; Play back the digit and wait for another one:
+exten =&gt; _X,1,agi(mstts.agi,"You just pressed ${EXTEN}. Try another one, please.",en-US,any)
 exten =&gt; _X,n,WaitExten()
 
-exten =&gt; i,1,agi(mstts.agi,"Invalid extension.",en)
+exten =&gt; i,1,agi(mstts.agi,"Invalid extension.",en-US)
 exten =&gt; i,n,goto(s,start)
 
-exten =&gt; t,1,agi(mstts.agi,"Request timed out.",en)
+exten =&gt; t,1,agi(mstts.agi,"Request timed out.",en-US)
 exten =&gt; t,n,goto(s,start)
 
-exten =&gt; h,1,Hangup()
-</pre>
+exten =&gt; h,1,Hangup()</pre>
+
+    <p>After configuring a resource key, the CLI utility can synthesize speech without
+    Asterisk:</p>
+    <pre>$ cli/mstts-cli.pl -t "Hello world" -o hello.wav</pre>
 
     <h2>License</h2>
 
-    <p>The MS Translator TTS script for asterisk is free software distributed under the GNU General Public
-    License version 2</p>
+    <p>MSTTS is free software distributed under the GNU General Public License version 2.
+    See the <a href="https://github.com/zaf/asterisk-mstts/blob/master/COPYING">license</a>
+    for details.</p>
 
     <h2>Authors</h2>
 
-    <p><a href="https://github.com/zaf">Lefteris Zafiris</a> (zaf@fastmail.com)<br />
-    <br /></p>
+    <p><a href="https://github.com/zaf">Lefteris Zafiris</a>
+    (<a href="mailto:zaf@fastmail.com">zaf@fastmail.com</a>)</p>
 
     <h2>Download</h2>
 
-    <p>Develompent snapshots are available in either <a href=
-    "https://github.com/zaf/asterisk-mstts/zipball/master">zip</a> or <a href=
-    "https://github.com/zaf/asterisk-mstts/tarball/master">tar</a> formats.</p>
+    <p>Development snapshots are available in
+    <a href="https://github.com/zaf/asterisk-mstts/archive/refs/heads/master.zip">ZIP</a>
+    or <a href="https://github.com/zaf/asterisk-mstts/archive/refs/heads/master.tar.gz">tar.gz</a>
+    formats.</p>
 
-    <p>A version that supports the new <a href="https://www.microsoft.com/cognitive-services/en-us/speech-api">Bing Speech Speech API</a>
-    can be downloaded <a href="https://github.com/zaf/asterisk-mstts/archive/bing-api.zip">here</a>.</p>
-
-    <p>You can also clone the project with <a href="https://git-scm.com">Git</a> by running:</p>
-<pre>
-$ git clone git://github.com/zaf/asterisk-mstts
-</pre>
+    <p>You can also clone the project with <a href="https://git-scm.com">Git</a>:</p>
+    <pre>$ git clone https://github.com/zaf/asterisk-mstts.git</pre>
 
     <h2>Links</h2>
 
-    <p><a href="https://zaf.github.com/asterisk-speech-recog/">Speech recognition for
-    Asterisk</a><br />
-	<a href="https://zaf.github.com/asterisk-googletranslate/">Text translation using Goole Translate API
-	for asterisk</a><br />
-	<a href="https://zaf.github.com/asterisk-mstranslate/">Text translation using Microsoft Tranlsator API
-	for asterisk</a><br />
-	<a href="https://zaf.github.com/asterisk-googletts/">Speech synthesis using Google voice API for
-	Asterisk</a><br />
-    <a href="https://zaf.github.com/Asterisk-Flite/">Asterisk Flite text to speech module</a><br />
-    <a href="https://zaf.github.com/Asterisk-eSpeak/">Asterisk e-Speak text to speech module</a></p>
+    <ul>
+      <li><a href="https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech">Azure Speech text to speech REST API documentation</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts">Azure Speech language and voice support</a></li>
+      <li><a href="https://zaf.github.io/asterisk-speech-recog/">Speech recognition for Asterisk</a></li>
+      <li><a href="https://zaf.github.io/asterisk-googletranslate/">Text translation using the Google Translate API for Asterisk</a></li>
+      <li><a href="https://zaf.github.io/asterisk-mstranslate/">Text translation using the Microsoft Translator API for Asterisk</a></li>
+      <li><a href="https://zaf.github.io/asterisk-googletts/">Speech synthesis using the Google TTS API for Asterisk</a></li>
+      <li><a href="https://zaf.github.io/Asterisk-Flite/">Asterisk Flite text to speech module</a></li>
+      <li><a href="https://zaf.github.io/Asterisk-eSpeak/">Asterisk eSpeak text to speech module</a></li>
+    </ul>
 
     <div class="footer">
-      get the source code on GitHub : <a href=
-      "https://github.com/zaf/asterisk-mstts">zaf/asterisk-mstts</a>
+      Get the source code on GitHub:
+      <a href="https://github.com/zaf/asterisk-mstts">zaf/asterisk-mstts</a>
     </div>
   </div>
 </body>
