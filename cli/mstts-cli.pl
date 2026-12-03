@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 
 #
-# Script that uses Azure Cognitive Services for speech synthesis.
+# Script that uses Azure Speech for speech synthesis.
 #
 # Copyright (C) 2018, Lefteris Zafiris <zaf@fastmail.com>
 #
@@ -19,7 +19,7 @@ use LWP::UserAgent;
 use LWP::ConnCache;
 
 # -------------------------------------- #
-# Here you can assign your Bing API Key  #
+# Azure Speech resource key            #
 my $key = "";
 # -------------------------------------- #
 
@@ -44,7 +44,7 @@ my $sox        = `/usr/bin/which sox`;
 fatal("sox is missing. Aborting.") if (!$sox);
 chomp($sox);
 
-# Parse cli options
+# Parse CLI options
 Getopt::Long::Configure("bundling", "no_ignore_case", "permute", "no_getopt_compat");
 GetOptions (
 	"k=s" => \$key,
@@ -79,31 +79,34 @@ fatal("Unsupported language/gender combination.") if (!exists $lang_list{"$lang-
 
 $input = decode('utf8', $input);
 for ($input) {
-	# Split input to chunks of 1000 chars #
+	# Split input into chunks of roughly 1000 chars #
 	s/[\\|*~<>^\n\(\)\[\]\{\}[:cntrl:]]/ /g;
 	s/\s+/ /g;
 	s/^\s|\s$//g;
-	@text = /.{1,1000}$|.{1,1000}[.,?!:;]|.{1,1000}\s/g;
+	@text = /.{1,1000}(?:[.,?!:;]|\s|$)|.{1,1000}/g;
 }
 fatal("No text passed for synthesis.") if (!length($text[0]));
 
 # Initialize User agent #
 my $ua = LWP::UserAgent->new(ssl_opts => {verify_hostname => 1});
+$ua->agent("MSTTS CLI");
 $ua->env_proxy;
 $ua->conn_cache(LWP::ConnCache->new());
 $ua->timeout($timeout);
 
-my $atoken = get_access_token();
+my ($atoken, $atoken_expire) = get_access_token();
 
 foreach my $line (@text) {
 	# Get speech data chunks and save them in temp files #
 	$line = encode('utf8', $line);
 	$line =~ s/^\s+|\s+$//g;
 	next if (length($line) == 0);
+	(my $ssml_line = $line) =~ s/&/&amp;/g;
+	($atoken, $atoken_expire) = get_access_token() if (time > $atoken_expire - 10);
 
-	my $data = "<speak version='1.0' xml:lang='" . $lang . "'><voice xml:lang='". $lang
+	my $data = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" . $lang . "'><voice xml:lang='". $lang
 	. "' xml:gender='" . $gender . "' name='" . $lang_list{"$lang-$gender"}
-	. "'>" . $line ."</voice></speak>";
+	. "'>" . $ssml_line ."</voice></speak>";
 	my $ua_response = $ua->post(
 		$url,
 		"Content-type" => "application/ssml+xml",
@@ -144,11 +147,11 @@ sub get_access_token {
 		"Ocp-Apim-Subscription-Key" => $key,
 	);
 	fatal("Failed to get Access Token:", $response->status_line) if (!$response->is_success);
-	return"Bearer " . $response->content;
+	return ("Bearer " . $response->content, time + 600);
 }
 
 sub print_lang_list {
-	print "Supported Language list:\n";
+	print "Supported language/gender pairs:\n";
 	print "$_\n" for (keys %lang_list);
 	exit 1;
 }
@@ -166,7 +169,7 @@ sub fatal {
 }
 
 sub help_message {
-	print "\nText to speech synthesis using Bing TTS API.\n\n",
+	print "\nText to speech synthesis using the Azure Speech API.\n\n",
 	"Supported options:\n",
 	" -t <text>      text string to synthesize\n",
 	" -f <file>      text file to synthesize\n",
@@ -176,96 +179,81 @@ sub help_message {
 	" -o <filename>  save output as file\n",
 	" -n <dB-level>  normalize the audio to the given level (default -3)\n",
 	" -s <factor>    specify the speech rate speed factor (default 1.0)\n",
-	" -k <key>       set the Bing API key\n",
+	" -k <key>       set the Azure Speech resource key\n",
 	" -q             quiet (Don't print any messages or warnings)\n",
 	" -h             this help message\n",
-	" -v             supported languages list\n\n",
+	" -v             list supported language/gender pairs\n\n",
 	"Examples:\n",
 	"$0 -t \"Hello world\"\n\tHave the synthesized speech played back to the user.\n",
 	"$0 -o hello.wav -l en-GB -t \"Hello world\"\n\tSave the synthesized speech as a sound file.\n\n";
 	exit 1;
 }
 
+# https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts
 sub get_lang_list {
 	my %list = (
-		"ar-EG-Female"	=> "Microsoft Server Speech Text to Speech Voice (ar-EG, Hoda)",
-		"ar-SA-Male"	=> "Microsoft Server Speech Text to Speech Voice (ar-SA, Naayf)",
-		"bg-BG-Male"	=> "Microsoft Server Speech Text to Speech Voice (bg-BG, Ivan)",
-		"ca-ES-Female"	=> "Microsoft Server Speech Text to Speech Voice (ca-ES, HerenaRUS)",
-		"cs-CZ-Male"	=> "Microsoft Server Speech Text to Speech Voice (cs-CZ, Jakub)",
-		"da-DK-Female"	=> "Microsoft Server Speech Text to Speech Voice (da-DK, HelleRUS)",
-		"de-AT-Male"	=> "Microsoft Server Speech Text to Speech Voice (de-AT, Michael)",
-		"de-CH-Male"	=> "Microsoft Server Speech Text to Speech Voice (de-CH, Karsten)",
-		"de-DE-Female"	=> "Microsoft Server Speech Text to Speech Voice (de-DE, Hedda)",
-		"de-DE-Female"	=> "Microsoft Server Speech Text to Speech Voice (de-DE, HeddaRUS)",
-		"de-DE-Male"	=> "Microsoft Server Speech Text to Speech Voice (de-DE, Stefan, Apollo)",
-		"el-GR-Male"	=> "Microsoft Server Speech Text to Speech Voice (el-GR, Stefanos)",
-		"en-AU-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-AU, Catherine)",
-		"en-AU-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-AU, HayleyRUS)",
-		"en-CA-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-CA, Linda)",
-		"en-CA-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-CA, HeatherRUS)",
-		"en-GB-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-GB, Susan, Apollo)",
-		"en-GB-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-GB, HazelRUS)",
-		"en-GB-Male"	=> "Microsoft Server Speech Text to Speech Voice (en-GB, George, Apollo)",
-		"en-IE-Male"	=> "Microsoft Server Speech Text to Speech Voice (en-IE, Sean)",
-		"en-IN-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-IN, Heera, Apollo)",
-		"en-IN-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-IN, PriyaRUS)",
-		"en-IN-Male"	=> "Microsoft Server Speech Text to Speech Voice (en-IN, Ravi, Apollo)",
-		"en-US-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-US, ZiraRUS)",
-		"en-US-Female"	=> "Microsoft Server Speech Text to Speech Voice (en-US, JessaRUS)",
-		"en-US-Male"	=> "Microsoft Server Speech Text to Speech Voice (en-US, BenjaminRUS)",
-		"es-ES-Female"	=> "Microsoft Server Speech Text to Speech Voice (es-ES, Laura, Apollo)",
-		"es-ES-Female"	=> "Microsoft Server Speech Text to Speech Voice (es-ES, HelenaRUS)",
-		"es-ES-Male"	=> "Microsoft Server Speech Text to Speech Voice (es-ES, Pablo, Apollo)",
-		"es-MX-Female"	=> "Microsoft Server Speech Text to Speech Voice (es-MX, HildaRUS)",
-		"es-MX-Male"	=> "Microsoft Server Speech Text to Speech Voice (es-MX, Raul, Apollo)",
-		"fi-FI-Female"	=> "Microsoft Server Speech Text to Speech Voice (fi-FI, HeidiRUS)",
-		"fr-CA-Female"	=> "Microsoft Server Speech Text to Speech Voice (fr-CA, Caroline)",
-		"fr-CA-Female"	=> "Microsoft Server Speech Text to Speech Voice (fr-CA, HarmonieRUS)",
-		"fr-CH-Male"	=> "Microsoft Server Speech Text to Speech Voice (fr-CH, Guillaume)",
-		"fr-FR-Female"	=> "Microsoft Server Speech Text to Speech Voice (fr-FR, Julie, Apollo)",
-		"fr-FR-Female"	=> "Microsoft Server Speech Text to Speech Voice (fr-FR, HortenseRUS)",
-		"fr-FR-Male"	=> "Microsoft Server Speech Text to Speech Voice (fr-FR, Paul, Apollo)",
-		"he-IL-Male"	=> "Microsoft Server Speech Text to Speech Voice (he-IL, Asaf)",
-		"hi-IN-Female"	=> "Microsoft Server Speech Text to Speech Voice (hi-IN, Kalpana, Apollo)",
-		"hi-IN-Female"	=> "Microsoft Server Speech Text to Speech Voice (hi-IN, Kalpana)",
-		"hi-IN-Male"	=> "Microsoft Server Speech Text to Speech Voice (hi-IN, Hemant)",
-		"hr-HR-Male"	=> "Microsoft Server Speech Text to Speech Voice (hr-HR, Matej)",
-		"hu-HU-Male"	=> "Microsoft Server Speech Text to Speech Voice (hu-HU, Szabolcs)",
-		"id-ID-Male"	=> "Microsoft Server Speech Text to Speech Voice (id-ID, Andika)",
-		"it-IT-Male"	=> "Microsoft Server Speech Text to Speech Voice (it-IT, Cosimo, Apollo)",
-		"ja-JP-Female"	=> "Microsoft Server Speech Text to Speech Voice (ja-JP, Ayumi, Apollo)",
-		"ja-JP-Male"	=> "Microsoft Server Speech Text to Speech Voice (ja-JP, Ichiro, Apollo)",
-		"ja-JP-Female"	=> "Microsoft Server Speech Text to Speech Voice (ja-JP, HarukaRUS)",
-		"ja-JP-Female"	=> "Microsoft Server Speech Text to Speech Voice (ja-JP, LuciaRUS)",
-		"ja-JP-Male"	=> "Microsoft Server Speech Text to Speech Voice (ja-JP, EkaterinaRUS)",
-		"ko-KR-Female"	=> "Microsoft Server Speech Text to Speech Voice (ko-KR, HeamiRUS)",
-		"ms-MY-Male"	=> "Microsoft Server Speech Text to Speech Voice (ms-MY, Rizwan)",
-		"nb-NO-Female"	=> "Microsoft Server Speech Text to Speech Voice (nb-NO, HuldaRUS)",
-		"nl-NL-Female"	=> "Microsoft Server Speech Text to Speech Voice (nl-NL, HannaRUS)",
-		"pl-PL-Female"	=> "Microsoft Server Speech Text to Speech Voice (pl-PL, PaulinaRUS)",
-		"pt-BR-Female"	=> "Microsoft Server Speech Text to Speech Voice (pt-BR, HeloisaRUS)",
-		"pt-BR-Male"	=> "Microsoft Server Speech Text to Speech Voice (pt-BR, Daniel, Apollo)",
-		"pt-PT-Female"	=> "Microsoft Server Speech Text to Speech Voice (pt-PT, HeliaRUS)",
-		"ro-RO-Male"	=> "Microsoft Server Speech Text to Speech Voice (ro-RO, Andrei)",
-		"ru-RU-Female"	=> "Microsoft Server Speech Text to Speech Voice (ru-RU, Irina, Apollo)",
-		"ru-RU-Male"	=> "Microsoft Server Speech Text to Speech Voice (ru-RU, Pavel, Apollo)",
-		"sk-SK-Male"	=> "Microsoft Server Speech Text to Speech Voice (sk-SK, Filip)",
-		"sl-SI-Male"	=> "Microsoft Server Speech Text to Speech Voice (sl-SI, Lado)",
-		"sv-SE-Female"	=> "Microsoft Server Speech Text to Speech Voice (sv-SE, HedvigRUS)",
-		"ta-IN-Male"	=> "Microsoft Server Speech Text to Speech Voice (ta-IN, Valluvar)",
-		"th-TH-Male"	=> "Microsoft Server Speech Text to Speech Voice (th-TH, Pattara)",
-		"tr-TR-Female"	=> "Microsoft Server Speech Text to Speech Voice (tr-TR, SedaRUS)",
-		"vi-VN-Male"	=> "Microsoft Server Speech Text to Speech Voice (vi-VN, An)",
-		"zh-CN-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-CN, HuihuiRUS)",
-		"zh-CN-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-CN, Yaoyao, Apollo)",
-		"zh-CN-Male"	=> "Microsoft Server Speech Text to Speech Voice (zh-CN, Kangkang, Apollo)",
-		"zh-HK-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-HK, Tracy, Apollo)",
-		"zh-HK-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-HK, TracyRUS)",
-		"zh-HK-Male"	=> "Microsoft Server Speech Text to Speech Voice (zh-HK, Danny, Apollo)",
-		"zh-TW-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-TW, Yating, Apollo)",
-		"zh-TW-Female"	=> "Microsoft Server Speech Text to Speech Voice (zh-TW, HanHanRUS)",
-		"zh-TW-Male"	=> "Microsoft Server Speech Text to Speech Voice (zh-TW, Zhiwei, Apollo)",
+		"ar-EG-Female"	=> "ar-EG-SalmaNeural",
+		"ar-SA-Male"	=> "ar-SA-HamedNeural",
+		"bg-BG-Male"	=> "bg-BG-BorislavNeural",
+		"ca-ES-Female"	=> "ca-ES-JoanaNeural",
+		"cs-CZ-Male"	=> "cs-CZ-AntoninNeural",
+		"da-DK-Female"	=> "da-DK-ChristelNeural",
+		"de-AT-Male"	=> "de-AT-JonasNeural",
+		"de-CH-Male"	=> "de-CH-JanNeural",
+		"de-DE-Female"	=> "de-DE-KatjaNeural",
+		"de-DE-Male"	=> "de-DE-ConradNeural",
+		"el-GR-Male"	=> "el-GR-NestorasNeural",
+		"en-AU-Female"	=> "en-AU-NatashaNeural",
+		"en-CA-Female"	=> "en-CA-ClaraNeural",
+		"en-GB-Female"	=> "en-GB-SoniaNeural",
+		"en-GB-Male"	=> "en-GB-RyanNeural",
+		"en-IE-Male"	=> "en-IE-ConnorNeural",
+		"en-IN-Female"	=> "en-IN-NeerjaNeural",
+		"en-IN-Male"	=> "en-IN-PrabhatNeural",
+		"en-US-Female"	=> "en-US-JennyNeural",
+		"en-US-Male"	=> "en-US-ChristopherNeural",
+		"es-ES-Female"	=> "es-ES-ElviraNeural",
+		"es-ES-Male"	=> "es-ES-AlvaroNeural",
+		"es-MX-Female"	=> "es-MX-DaliaNeural",
+		"es-MX-Male"	=> "es-MX-JorgeNeural",
+		"fi-FI-Female"	=> "fi-FI-NooraNeural",
+		"fr-CA-Female"	=> "fr-CA-SylvieNeural",
+		"fr-CH-Male"	=> "fr-CH-FabriceNeural",
+		"fr-FR-Female"	=> "fr-FR-DeniseNeural",
+		"fr-FR-Male"	=> "fr-FR-HenriNeural",
+		"he-IL-Male"	=> "he-IL-AvriNeural",
+		"hi-IN-Female"	=> "hi-IN-SwaraNeural",
+		"hi-IN-Male"	=> "hi-IN-MadhurNeural",
+		"hr-HR-Male"	=> "hr-HR-SreckoNeural",
+		"hu-HU-Male"	=> "hu-HU-TamasNeural",
+		"id-ID-Male"	=> "id-ID-ArdiNeural",
+		"it-IT-Male"	=> "it-IT-DiegoNeural",
+		"ja-JP-Female"	=> "ja-JP-NanamiNeural",
+		"ja-JP-Male"	=> "ja-JP-KeitaNeural",
+		"ko-KR-Female"	=> "ko-KR-SunHiNeural",
+		"ms-MY-Male"	=> "ms-MY-OsmanNeural",
+		"nb-NO-Female"	=> "nb-NO-PernilleNeural",
+		"nl-NL-Female"	=> "nl-NL-ColetteNeural",
+		"pl-PL-Female"	=> "pl-PL-ZofiaNeural",
+		"pt-BR-Female"	=> "pt-BR-FranciscaNeural",
+		"pt-BR-Male"	=> "pt-BR-AntonioNeural",
+		"pt-PT-Female"	=> "pt-PT-RaquelNeural",
+		"ro-RO-Male"	=> "ro-RO-EmilNeural",
+		"ru-RU-Female"	=> "ru-RU-SvetlanaNeural",
+		"ru-RU-Male"	=> "ru-RU-DmitryNeural",
+		"sk-SK-Male"	=> "sk-SK-LukasNeural",
+		"sl-SI-Male"	=> "sl-SI-RokNeural",
+		"sv-SE-Female"	=> "sv-SE-SofieNeural",
+		"ta-IN-Male"	=> "ta-IN-ValluvarNeural",
+		"th-TH-Male"	=> "th-TH-NiwatNeural",
+		"tr-TR-Female"	=> "tr-TR-EmelNeural",
+		"vi-VN-Male"	=> "vi-VN-NamMinhNeural",
+		"zh-CN-Female"	=> "zh-CN-XiaoxiaoNeural",
+		"zh-CN-Male"	=> "zh-CN-YunxiNeural",
+		"zh-HK-Female"	=> "zh-HK-HiuMaanNeural",
+		"zh-HK-Male"	=> "zh-HK-WanLungNeural",
+		"zh-TW-Female"	=> "zh-TW-HsiaoChenNeural",
+		"zh-TW-Male"	=> "zh-TW-YunJheNeural",
 	);
 	return %list;
 }

@@ -1,68 +1,73 @@
 =====================================================================
-     Microsoft Azure Cognitive Services TTS script for Asterisk
+               Azure Speech TTS script for Asterisk
 =====================================================================
 
-This script makes use of Microsoft Azure text to speech API
-in order to render text to speech and play it back to the user.
+This script makes use of the Azure Speech text to speech REST API
+and its neural voices to render text to speech and play it back to the user.
 It supports a variety of different languages.
 
 ------------
 Requirements
 ------------
-Perl         The Perl Programming Language
-perl-libwww  The World-Wide Web library for Perl
-perl-Crypt-SSLeay or perl-IO-Socket-SSL for use of SSL/TLS encryption
-Internet access in order to contact MS and get the voice data.
+Perl                 The Perl Programming Language
+perl-libwww          The World-Wide Web library for Perl (full AGI and CLI)
+perl-IO-Socket-SSL   TLS certificate and hostname verification
+sox                  Audio processing and playback for cli/mstts-cli.pl
+Internet access to contact Azure and retrieve synthesized audio.
+An Azure Speech resource key and a resource in a supported Azure region.
 
 ------------
 Installation
 ------------
-To install copy mstts.agi to your agi-bin directory.
-Usually this is /var/lib/asterisk/agi-bin/
-To make sure check your /etc/asterisk/asterisk.conf file
+To install, copy mstts.agi to your agi-bin directory.
+Usually this is /var/lib/asterisk/agi-bin/.
+To confirm the location, check your /etc/asterisk/asterisk.conf file.
+
+Set $key in the script to your Speech resource key and $region to the
+resource's Azure region. The region must match the Speech resource.
 
 -----
 Usage
 -----
-agi(mstts.agi,"text",[language],[intkey],[gender]): This will invoke the Azure TTS
-engine, render the text string to speech and play it back to the user.
-If 'intkey' is set the script will wait for user input. Any given interrupt keys will
-cause the playback to immediately terminate and the dialplan to proceed to the
-matching extension (this is mainly for use in IVR, see README for examples).
+agi(mstts.agi,"text",[language],[intkey],[gender]): Invoke the Azure Speech
+service to synthesize text and play it back to the user.
+If 'intkey' is set, the specified keys can interrupt playback. An interrupt key
+immediately terminates playback and causes the dialplan to proceed to the
+matching extension (this is mainly for use in IVR; see the examples below).
 
-The script contacts MS Azure TTS service in order to get the voice data
-which then stores in a local cache (by default /tmp/) for future use.
-Parameters like default language, enabling or disabling caching and cache dir
-can be set up by editing the script.
+The script contacts the Azure Speech service to synthesize audio. By default,
+responses are cached in /tmp/ for future use.
+Parameters such as the default language and cache settings can be changed by
+editing the script.
 
 --------
 Examples
 --------
-sample dialplan code for your extensions.conf
+Sample dialplan code for your extensions.conf:
 
-;MSTTS Demo
-;PLayback messages to user
+; MSTTS demo
+; Play messages to the user
 
 exten => 1234,1,Answer()
-    ;;Play mesage in English:
-exten => 1234,n,agi(mstts.agi,"This is a simple bing text to speech test in English.",en-US)
-    ;;Play message in Spanish with a female voice:
+    ;; Play a message in English:
+exten => 1234,n,agi(mstts.agi,"This is a simple Azure Speech text to speech test in English.",en-US)
+    ;; Play a message in Spanish with a female voice:
 exten => 1234,n,agi(mstts.agi,"Esta es una simple prueba en español.",es-ES,,f)
-    ;;Play message in Japanese with a male voice:
+    ;; Play a message in Japanese with a male voice:
 exten => 1234,n,agi(mstts.agi,"これは、日本の簡単なテストです。良い一日を。",ja-JP,,m)
 
-;A simple dynamic IVR using MSTTS
+; A simple dynamic IVR using MSTTS
 
 [my_ivr]
 exten => s,1,Answer()
 exten => s,n,Set(TIMEOUT(digit)=5)
 exten => s,n,agi(mstts.agi,"Welcome to my small interactive voice response menu.",en-US)
-    ;;Wait for digit:
+    ;; Wait for a digit:
 exten => s,n(start),agi(mstts.agi,"Please dial a digit.",en-US,any)
 exten => s,n,WaitExten()
 
-    ;;Playback the name of the digit and wait for another one:
-exten => _X,1,agi(mstts.agi,"You just pressed ${EXTEN}. Try another one please.",en-US,any)
+    ;; Play back the digit and wait for another one:
+exten => _X,1,agi(mstts.agi,"You just pressed ${EXTEN}. Try another one, please.",en-US,any)
 exten => _X,n,WaitExten()
 
 exten => i,1,agi(mstts.agi,"Invalid extension.",en-US)
@@ -76,6 +81,11 @@ exten => h,1,Hangup()
 -------------------
 Supported Languages
 -------------------
+Each language/gender pair is mapped to an Azure neural voice in the script's
+get_lang_list function. Voice availability varies by Azure region. For the
+current voice list and regional availability, see:
+https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts
+
 ar-EG-Female
 zh-CN-Female
 zh-HK-Female
@@ -142,28 +152,28 @@ he-IL-Male
 -----------------------
 Security Considerations
 -----------------------
-This script contacts MS servers in order to get speech data.
-The script uses TLS to encrypt all the traffic between your pbx and MS servers
-so no 3rd party can eavesdrop your communication.
+The script contacts Azure servers to synthesize speech. All Azure requests use
+HTTPS with certificate and hostname verification, helping protect traffic in
+transit from network eavesdropping. The text and audio are still processed by
+Azure, and local cache and token files require appropriate filesystem protection.
 
 ------------
 Tiny version
 ------------
-The '-tiny' suffixed scripts use the HTTP::Tiny perl module instead of LWP::UserAgent.
-This makes them a lot faster when run in small embedded systems or boards like
-the Raspberry pi. They can be used as an in-place replacement of the normal versions
-of the TTS scripts and expose the same interface/cli args. To use them just make sure
-you have HTTP::Tiny installed.
-In debian or ubuntu based distros: 'apt-get install libhttp-tiny-perl'
-In distros that don't have it in their repos: 'cpan HTTP::Tiny'
+mstts-tiny.agi uses the HTTP::Tiny Perl module instead of LWP::UserAgent.
+It is intended to reduce dependencies and startup overhead on small embedded
+systems or boards such as the Raspberry Pi. It can replace mstts.agi in place
+and exposes the same AGI interface. To use it, make sure HTTP::Tiny is installed.
+On Debian- or Ubuntu-based distributions: 'apt-get install libhttp-tiny-perl'
+On distributions that don't package it: 'cpan HTTP::Tiny'
 
 -------
 License
 -------
-The MStts script for asterisk is distributed under the GNU General Public
-License v2. See COPYING for details.
+MSTTS is distributed under the GNU General Public License v2.
+See COPYING for details.
 
 --------
 Homepage
 --------
-http://zaf.github.com/asterisk-mstts/
+https://zaf.github.io/asterisk-mstts/
